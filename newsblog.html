@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NewsBlog</title>
+<style>
+:root{color-scheme:light;--bg:#f2f3f7;--card:#fff;--ink:#1a1d29;--mut:#5d6274;--line:#d9dbe4;--acc:#a3214a}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#13141b;--card:#1d1f29;--ink:#e8e9f0;--mut:#a2a6b8;--line:#343746;--acc:#e8678c}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{border-bottom:4px solid var(--acc);background:var(--card);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+header b{font:700 26px Georgia,serif}h2,h3{font-family:Georgia,serif;margin:8px 0}
+nav,.r{display:flex;gap:6px;flex-wrap:wrap}nav{padding:8px;background:var(--card)}
+main{max-width:860px;margin:auto;padding:16px 16px 90px}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:7px 10px}
+button{cursor:pointer}button.p,nav button.on{background:var(--acc);border-color:var(--acc);color:var(--card)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:10px}
+.f{display:grid;gap:8px}.m{color:var(--mut);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.stats b{display:block;font-size:26px}
+</style></head><body><div id="app"></div>
+<script>
+const users=[['admin','Admin'],['editor','Editor'],['author','Author'],['reader','Reader']].map(([u,r])=>({u,r,p:u+'123',bio:r+' at NewsBlog',saved:[]}));
+const cats=['Technology','Business','Sports'],tags=['java','spring','cricket'];
+const arts=[
+{id:1,title:'Spring Boot Microservices Guide',body:'Service discovery and gateways explained in simple steps.',cat:'Technology',tags:'java,spring',by:'author',status:'Published',views:956,shares:12,feat:true},
+{id:2,title:'Startup Funding Trends',body:'Investors are looking for steady revenue.',cat:'Business',tags:'',by:'author',status:'Published',views:420,shares:3,feat:false},
+{id:3,title:'Weekend Cricket Recap',body:'A close match decided in the final over.',cat:'Sports',tags:'cricket',by:'author',status:'Pending',views:0,shares:0,feat:false}];
+const coms=[],subs=[{e:'john@example.com',s:'Active'}],sent=[];
+let me=null,page='Home',cur=null,q='',cf='',msg='',reply=0,nid=10;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const boss=()=>me&&(me.r==='Admin'||me.r==='Editor');
+const writer=()=>me&&me.r!=='Reader';
+const art=id=>arts.find(a=>a.id===id);
+const opts=(l,v)=>l.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+const btn=(t,a,c='')=>`<button class="${c}" onclick="${a}">${t}</button>`;
+const mins=a=>Math.max(1,Math.ceil(a.body.split(/\s+/).length/200));
+function go(p){page=p;msg='';cur=null;render()}
+function say(t){msg=t;render()}
+function login(){const x=users.find(a=>a.u===U.value&&a.p===P.value);if(!x)return say('Wrong username or password');me=x;go('Home')}
+function register(){const u=U.value.trim();if(!u||P.value.length<6)return say('Enter a username and a password of 6+ characters');if(users.some(a=>a.u===u))return say('Username already taken');me={u,r:'Reader',p:P.value,bio:'New reader',saved:[]};users.push(me);go('Home')}
+function view(id){cur=art(id);cur.views++;page='Article';reply=0;msg='';render()}
+function compose(id){cur=art(id)||{title:'',body:'',cat:cats[0],tags:''};page='Write';msg='';render()}
+function save(){if(!T.value.trim()||!B.value.trim())return say('Title and content are required');const d={title:T.value,body:B.value,cat:C.value,tags:G.value};if(cur.id)Object.assign(cur,d);else arts.push({id:nid++,...d,by:me.u,status:'Draft',views:0,shares:0,feat:false});go('My Articles');say('Saved')}
+function setSt(id,s){art(id).status=s;say('Status: '+s)}
+function del(id){arts.splice(arts.indexOf(art(id)),1);say('Article deleted')}
+function feature(id){const a=art(id);a.feat=!a.feat;render()}
+function share(id){const a=art(id);a.shares++;const l='https://twitter.com/intent/tweet?text='+encodeURIComponent(a.title);say('Share link: '+l)}
+function keep(id){const s=me.saved,i=s.indexOf(id);i<0?s.push(id):s.splice(i,1);say(i<0?'Saved to reading list':'Removed from reading list')}
+function comment(){const t=CM.value.trim();if(!t)return;coms.push({id:nid++,a:cur.id,p:reply,who:me.u,t,s:'Pending'});reply=0;say('Comment sent for moderation')}
+function replyTo(id){reply=id;render();CM.focus()}
+function mod(id,s){coms.find(c=>c.id===id).s=s;render()}
+function thread(p){return coms.filter(c=>c.a===cur.id&&c.p===p&&c.s==='Approved').map(c=>`<div style="margin:8px 0 0 ${p?24:0}px"><b>${esc(c.who)}</b>: ${esc(c.t)} ${me&&!p?btn('Reply',`replyTo(${c.id})`):''}${thread(c.id)}</div>`).join('')}
+function subscribe(){const e=EM.value.trim();if(!/^\S+@\S+\.\S+$/.test(e))return say('Enter a valid email');if(subs.some(s=>s.e===e))return say('Already on the list');subs.push({e,s:'Pending'});say('Added. Verification is simulated: an Admin or Editor can verify it')}
+function sub(i,s){subs[i].s=s;render()}
+function send(){if(!SU.value.trim()||!NB.value.trim())return say('Add a subject and message');const n=subs.filter(s=>s.s==='Active').length;sent.push({s:SU.value,n});say(`Demo send recorded for ${n} active subscribers. No real email is sent`)}
+function setRole(i,r){users[i].r=r;render()}
+function addTo(l,el){const v=el.value.trim();if(v&&!l.includes(v))l.push(v);render()}
+function drop(l,i){l.splice(i,1);render()}
+function card(a){return `<div class="box"><h3>${esc(a.title)}</h3><div class="m">${a.feat?'Featured, ':''}${esc(a.cat)}, by ${a.by}, ${mins(a)} min read, ${a.views} views</div><p>${esc(a.body.slice(0,120))}</p>${btn('Read',`view(${a.id})`,'p')}</div>`}
+function feed(){return arts.filter(a=>a.status==='Published'&&(!cf||a.cat===cf)&&(a.title+a.body+a.tags).toLowerCase().includes(q.toLowerCase())).sort((x,y)=>y.feat-x.feat).map(card).join('')||'<div class="box">No articles found</div>'}
+function body(){
+if(page==='Home')return `<div class="r"><input placeholder="Search articles or tags" value="${esc(q)}" oninput="q=this.value;L.innerHTML=feed()"><select id="CF" onchange="cf=this.value;render()"><option value="">All categories</option>${opts(cats,cf)}</select></div><h2>Latest news</h2><div id="L">${feed()}</div>`;
+if(page==='Trending')return `<h2>Trending</h2><div class="m">Score = views + 10 × shares</div>`+arts.filter(a=>a.status==='Published').sort((x,y)=>(y.views+10*y.shares)-(x.views+10*x.shares)).map(card).join('');
+if(page==='Article'){const a=cur,rel=arts.filter(x=>x.id!==a.id&&x.cat===a.cat&&x.status==='Published');return `<div class="box"><h2>${esc(a.title)}</h2><div class="m">By ${a.by}: ${esc(users.find(u=>u.u===a.by)?.bio||'')}<br>${mins(a)} min read, ${a.views} views, ${a.shares} shares</div><p style="white-space:pre-wrap">${esc(a.body)}</p><div class="r">${btn('Share',`share(${a.id})`)}${me?btn('Save / unsave',`keep(${a.id})`):''}</div></div><div class="box f"><h3>Comments</h3><div>${thread(0)}</div>${me?`<input id="CM" placeholder="${reply?'Write a reply':'Write a comment'}">${btn('Post comment','comment()','p')}`:'<div>Log in to comment</div>'}</div>${rel.length?'<h3>Related articles</h3>'+rel.map(card).join(''):''}`}
+if(page==='Newsletter')return `<h2>Newsletter</h2><div class="box r"><input id="EM" placeholder="Your email">${btn('Subscribe','subscribe()','p')}</div>${boss()?`<div class="box"><h3>Subscribers</h3>${subs.map((s,i)=>`<div class="r" style="margin:6px 0"><span>${esc(s.e)} (${s.s})</span>${s.s==='Pending'?btn('Verify',`sub(${i},'Active')`):''}${s.s==='Active'?btn('Unsubscribe',`sub(${i},'Unsubscribed')`):''}</div>`).join('')}</div><div class="box f"><h3>New campaign</h3><input id="SU" placeholder="Subject"><textarea id="NB" placeholder="Message"></textarea>${btn('Send (demo)','send()','p')}${sent.map(n=>`<div>${esc(n.s)}: ${n.n} recipients</div>`).join('')}</div>`:''}`;
+if(page==='Reading List')return '<h2>Reading list</h2>'+(me.saved.map(art).filter(a=>a&&a.status==='Published').map(card).join('')||'<div class="box">Save an article to see it here</div>');
+if(page==='Write')return `<h2>${cur.id?'Edit':'New'} article</h2><div class="box f"><input id="T" placeholder="Title" value="${esc(cur.title)}"><textarea id="B" rows="7" placeholder="Content">${esc(cur.body)}</textarea><select id="C">${opts(cats,cur.cat)}</select><input id="G" placeholder="Tags: ${tags.join(', ')}" value="${esc(cur.tags)}">${btn('Save','save()','p')}</div>`;
+if(page==='My Articles')return `<h2>${boss()?'All':'My'} articles</h2>${btn('New article','compose()','p')}<p></p>`+arts.filter(a=>boss()||a.by===me.u).map(a=>{let x='';if(boss()||a.status==='Draft')x+=btn('Edit',`compose(${a.id})`)+btn('Delete',`del(${a.id})`);if(a.status==='Draft')x+=btn('Submit',`setSt(${a.id},'Pending')`);if(boss()){if(a.status==='Pending')x+=btn('Publish',`setSt(${a.id},'Published')`,'p')+btn('Reject',`setSt(${a.id},'Draft')`);if(a.status==='Published')x+=btn(a.feat?'Unfeature':'Feature',`feature(${a.id})`)+btn('Archive',`setSt(${a.id},'Archived')`)}return `<div class="box row"><b>${esc(a.title)}</b><div class="m">${a.status}, by ${a.by}</div><div class="r">${x}</div></div>`}).join('');
+if(page==='Comments')return '<h2>Comment moderation</h2>'+(coms.map(c=>`<div class="box row">${esc(c.who)}: ${esc(c.t)}<div class="m">${c.s}</div><div class="r">${btn('Approve',`mod(${c.id},'Approved')`,'p')}${btn('Spam',`mod(${c.id},'Spam')`)}</div></div>`).join('')||'<div class="box">No comments yet</div>');
+if(page==='Categories & Tags')return [['Categories',cats,'cats','NC'],['Tags',tags,'tags','NT']].map(([n,l,v,i])=>`<div class="box"><h3>${n}</h3><div class="r"><input id="${i}" placeholder="New name">${btn('Add',`addTo(${v},${i})`,'p')}</div>${l.map((x,k)=>`<div class="r" style="margin-top:6px"><span>${esc(x)}</span>${btn('Delete',`drop(${v},${k})`)}</div>`).join('')}</div>`).join('');
+if(page==='Dashboard')return `<h2>Dashboard</h2><div class="stats">${[['Articles',arts.length],['Published',arts.filter(a=>a.status==='Published').length],['Drafts',arts.filter(a=>a.status==='Draft').length],['Comments',coms.length],['Subscribers',subs.filter(s=>s.s==='Active').length],['Views',arts.reduce((n,a)=>n+a.views,0)],['Shares',arts.reduce((n,a)=>n+a.shares,0)]].map(([k,v])=>`<div class="box">${k}<b>${v}</b></div>`).join('')}</div>${me.r==='Admin'?'<div class="box"><h3>User roles</h3>'+users.map((u,i)=>`<div class="r" style="margin:6px 0"><span>${esc(u.u)}</span><select ${u===me?'disabled':''} onchange="setRole(${i},this.value)">${opts(['Admin','Editor','Author','Reader'],u.r)}</select></div>`).join('')+'</div>':''}`;
+return `<h2>Log in or register</h2><div class="box f"><input id="U" placeholder="Username"><input id="P" type="password" placeholder="Password">${btn('Log in','login()','p')}${btn('Register as reader','register()')}<div class="m">admin / admin123, editor / editor123, author / author123, reader / reader123</div></div>`}
+function render(){const t=['Home','Trending','Newsletter',...(me?['Reading List']:[]),...(writer()?['My Articles','Dashboard']:[]),...(boss()?['Comments','Categories & Tags']:[])];
+app.innerHTML=`<header><b>NewsBlog</b><div class="r">${me?`<span>${esc(me.u)} (${me.r})</span>${btn('Log out',"me=null;go('Home')")}`:btn('Log in',"go('Login')",'p')}</div></header><nav>${t.map(x=>btn(x,`go('${x}')`,x===page?'on':'')).join('')}</nav><main><p role="status">${esc(msg)}</p>${body()}</main>`}
+render();
+</script></body></html>
